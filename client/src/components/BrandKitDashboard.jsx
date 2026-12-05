@@ -4,7 +4,6 @@ import {
   Share2, 
   Monitor, 
   Smartphone, 
-  Sparkles, 
   FileText, 
   Palette, 
   Type, 
@@ -95,7 +94,6 @@ function StrategyPanel({ strategy = {}, launch = {}, voice = {}, swot = {} }) {
               The “Onlyness” Test &amp; Category Distinction
             </h3>
           </div>
-          <Badge tone="accent">Market Wedge</Badge>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
@@ -531,12 +529,9 @@ function VoicePanel({ voice = {}, launch = {}, strategy = {} }) {
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="p-8 space-y-4">
           <Eyebrow>Persona Archetype</Eyebrow>
-          <div className="flex items-center gap-3">
-            <h3 className="editorial-heading text-3xl font-semibold text-charcoal">
-              {voice.archetype || "The Warm Iconoclast"}
-            </h3>
-            <Badge tone="accent">Voice Pillar</Badge>
-          </div>
+          <h3 className="editorial-heading text-3xl font-semibold text-charcoal">
+            {voice.archetype || "The Warm Iconoclast"}
+          </h3>
           <p className="text-sm text-muted leading-relaxed">
             Uncompromising on quality, utterly approachable in spirit. Rejects white-tablecloth snobbery in favor of radical neighborhood generosity.
           </p>
@@ -968,7 +963,7 @@ function AssetsPanel({ kit = {}, onPrompts }) {
             className="w-full text-xs"
             onClick={onPrompts}
           >
-            <Sparkles className="h-3.5 w-3.5" /> View AI Prompts
+            View AI Prompts
           </Button>
         </Card>
 

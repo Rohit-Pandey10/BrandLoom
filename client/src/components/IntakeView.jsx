@@ -9,14 +9,12 @@ import {
   RefreshCw, 
   Building2, 
   AlertCircle, 
-  Sparkles, 
   CheckCircle2, 
   ArrowRight
 } from 'lucide-react';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import Eyebrow from './ui/Eyebrow';
-import Badge from './ui/Badge';
 import OptionCard from './ui/OptionCard';
 import FlipWords from './ui/aceternity/FlipWords';
 import BackgroundLines from './ui/aceternity/BackgroundLines';
@@ -54,12 +52,7 @@ export default function IntakeView({ onStartInterview, handleLoadSample, isExpan
       <BackgroundLines className="rounded-3xl border border-line/60 bg-[color-mix(in_srgb,var(--surface)_50%,transparent)] mb-20">
         <section className="grid min-h-[calc(100vh-140px)] items-center gap-12 p-6 sm:p-14 lg:grid-cols-[1.1fr_.9fr]">
           <div className="z-10 space-y-6">
-            <div className="flex items-center gap-2">
-              <span className="grid h-6 w-6 place-items-center rounded-md bg-terracotta text-white shadow-xs">
-                <Sparkles className="h-3.5 w-3.5" />
-              </span>
-              <Eyebrow>AI Socratic Brand Studio</Eyebrow>
-            </div>
+            <Eyebrow>Socratic Brand Studio</Eyebrow>
 
             <h1 className="editorial-heading max-w-2xl text-5xl font-medium text-charcoal sm:text-7xl leading-[1.06]">
               From ideas to{' '}
@@ -70,7 +63,7 @@ export default function IntakeView({ onStartInterview, handleLoadSample, isExpan
                   'sharp positions.',
                   'enduring systems.'
                 ]}
-                className="text-terracotta"
+                className="block text-terracotta"
               />
             </h1>
 
@@ -113,7 +106,6 @@ export default function IntakeView({ onStartInterview, handleLoadSample, isExpan
                   <span className="eyebrow">Atelier Specimen 01</span>
                   <h3 className="editorial-heading text-2xl text-charcoal mt-1">Blister & Beam</h3>
                 </div>
-                <Badge tone="accent">Artisanal</Badge>
               </div>
 
               <div className="space-y-4">
@@ -170,7 +162,6 @@ export default function IntakeView({ onStartInterview, handleLoadSample, isExpan
             title="Synthesized Design Tokens"
             description="Automated WCAG-compliant color systems, typography pairings, and geometry rules exported as CSS custom properties and Figma-ready tokens."
             icon={<Palette className="h-5 w-5 text-terracotta" />}
-            badge={<Badge tone="accent">Design Systems</Badge>}
             header={
               <div className="w-full min-h-[9.5rem] rounded-xl border border-line bg-[color-mix(in_srgb,var(--canvas)_55%,var(--surface))] p-4 sm:p-5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs font-medium text-muted">
@@ -208,12 +199,10 @@ export default function IntakeView({ onStartInterview, handleLoadSample, isExpan
             title="Defensible Positioning"
             description="Extracts your unique 'Onlyness' differentiator and clearly codifies what category conventions your brand explicitly rejects."
             icon={<Compass className="h-5 w-5 text-terracotta" />}
-            badge={<Badge tone="neutral">Strategy</Badge>}
             header={
               <div className="w-full min-h-[9.5rem] rounded-xl border border-line bg-[color-mix(in_srgb,var(--sand)_20%,var(--surface))] p-4 sm:p-5 flex flex-col justify-between text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-charcoal">The Onlyness Test</span>
-                  <Badge tone="accent">Validated</Badge>
                 </div>
                 <p className="italic text-charcoal text-xs sm:text-sm leading-relaxed my-2">
                   “The only artisan studio that refuses industrial mass-production in favor of single-origin transparent sourcing.”
@@ -231,7 +220,6 @@ export default function IntakeView({ onStartInterview, handleLoadSample, isExpan
             title="Live Website Simulator"
             description="Experience your brand applied in real-time across high-conversion heroes, dynamic catalog grids, and responsive viewports."
             icon={<Globe2 className="h-5 w-5 text-terracotta" />}
-            badge={<Badge tone="neutral">Interactive</Badge>}
             header={
               <div className="w-full min-h-[9.5rem] rounded-xl border border-line bg-white p-4 flex flex-col justify-between">
                 <div className="flex items-center gap-1.5 border-b border-line pb-2">
@@ -258,7 +246,6 @@ export default function IntakeView({ onStartInterview, handleLoadSample, isExpan
             title="Production Code &amp; Dossier Exports"
             description="Download production CSS variables, standalone SVG color books, JSON schemas, or tailored prompts for Lovable, Bolt, and Google Antigravity / v0."
             icon={<PackageOpen className="h-5 w-5 text-terracotta" />}
-            badge={<Badge tone="accent">Universal Export</Badge>}
             header={
               <div className="w-full min-h-[9.5rem] rounded-xl border border-line bg-[color-mix(in_srgb,var(--surface)_70%,transparent)] p-4 sm:p-5 flex flex-col justify-between">
                 <div className="flex items-center justify-between">

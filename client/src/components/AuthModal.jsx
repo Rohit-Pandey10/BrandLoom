@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Lock, Mail, User, CheckCircle2, AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
+import { X, Lock, Mail, User, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 
@@ -130,10 +130,7 @@ export default function AuthModal() {
         <div className="mb-6">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-medium tracking-wide uppercase bg-stone-100 text-stone-600 border border-[#dbd7cd]/80 mb-3">
             {authModalReason === 'save_gate' && (
-              <>
-                <Sparkles className="w-3 h-3 text-black" />
-                <span>Save to Library</span>
-              </>
+              <span>Save to Library</span>
             )}
             {authModalReason === 'run_limit' && (
               <>

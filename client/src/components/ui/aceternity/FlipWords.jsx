@@ -25,70 +25,74 @@ export function FlipWords({
     }
   }, [isAnimating, duration, startAnimation]);
 
+  const wordParts = currentWord.split(" ");
+
   return (
-    <AnimatePresence
-      onExitComplete={() => {
-        setIsAnimating(false);
-      }}
-    >
-      <motion.span
-        initial={{
-          opacity: 0,
-          y: 10,
+    <span className={cn("inline-block relative min-h-[1.06em] align-top", className)}>
+      <AnimatePresence
+        mode="wait"
+        onExitComplete={() => {
+          setIsAnimating(false);
         }}
-        animate={{
-          opacity: 1,
-          y: 0,
-        }}
-        transition={{
-          type: "spring",
-          stiffness: 100,
-          damping: 12,
-        }}
-        exit={{
-          opacity: 0,
-          y: -18,
-          x: 20,
-          filter: "blur(6px)",
-          scale: 1.05,
-          position: "absolute",
-        }}
-        className={cn(
-          "inline-block relative text-left text-terracotta font-serif italic font-normal tracking-tight",
-          className
-        )}
-        key={currentWord}
       >
-        {currentWord.split(" ").map((word, wordIndex) => (
-          <motion.span
-            key={word + wordIndex}
-            initial={{ opacity: 0, y: 10, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            transition={{
-              delay: wordIndex * 0.1,
-              duration: 0.35,
-            }}
-            className="inline-block whitespace-nowrap"
-          >
-            {word.split("").map((letter, letterIndex) => (
+        <motion.span
+          initial={{
+            opacity: 0,
+            y: 10,
+          }}
+          animate={{
+            opacity: 1,
+            y: 0,
+          }}
+          transition={{
+            type: "spring",
+            stiffness: 120,
+            damping: 14,
+          }}
+          exit={{
+            opacity: 0,
+            y: -8,
+            filter: "blur(6px)",
+            transition: {
+              duration: 0.18,
+              ease: "easeIn",
+            },
+          }}
+          className="inline-block relative text-left text-terracotta font-serif italic font-normal tracking-tight"
+          key={currentWord}
+        >
+          {wordParts.map((word, wordIndex) => (
+            <React.Fragment key={word + wordIndex}>
               <motion.span
-                key={word + letterIndex}
-                initial={{ opacity: 0, y: 8, filter: "blur(6px)" }}
+                initial={{ opacity: 0, y: 10, filter: "blur(6px)" }}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{
-                  delay: wordIndex * 0.1 + letterIndex * 0.03,
-                  duration: 0.25,
+                  delay: wordIndex * 0.08,
+                  duration: 0.3,
                 }}
-                className="inline-block"
+                className="inline-block whitespace-nowrap"
               >
-                {letter}
+                {word.split("").map((letter, letterIndex) => (
+                  <motion.span
+                    key={word + letterIndex}
+                    initial={{ opacity: 0, y: 8, filter: "blur(6px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{
+                      delay: wordIndex * 0.08 + letterIndex * 0.025,
+                      duration: 0.22,
+                    }}
+                    className="inline-block"
+                  >
+                    {letter}
+                  </motion.span>
+                ))}
               </motion.span>
-            ))}
-            <span className="inline-block">&nbsp;</span>
-          </motion.span>
-        ))}
-      </motion.span>
-    </AnimatePresence>
+              {wordIndex < wordParts.length - 1 && " "}
+            </React.Fragment>
+          ))}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   );
 }
 
