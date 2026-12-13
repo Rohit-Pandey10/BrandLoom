@@ -3,6 +3,8 @@
 > **Adaptive Socratic Brand Architect & Design Token Synthesizer**  
 > Formulate defensible positioning, verbal identity, vector assets, and production-ready design tokens powered by Groq & Google Gemini.
 
+**Live App:** [brand-loom.vercel.app](https://brand-loom.vercel.app)
+
 ---
 
 ## 🚀 Overview
@@ -137,8 +139,5 @@ BrandLoom/
 ---
 
 ## 📜 License
-MIT License — see LICENSE for details.
-Copyright © 2026 Rosander0, Rohit-Pandey10, Vignesh-Nair07, Shauryajainit.
-
 MIT License — see [LICENSE](./LICENSE) for details.  
 Copyright © 2026 Rosander0, Rohit-Pandey10, Vignesh-Nair07, Shauryajainit.
