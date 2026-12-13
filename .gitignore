@@ -31,6 +31,17 @@ Thumbs.db
 .vscode/
 .idea/
 .antigravity/
+.agent*
+AGENTS*
+CLAUDE*
+GEMINI*
+DEVSTATE*.md
+DEV_STATE*.md
+graphify/
+graphify-out/
+review-output/
+bundle-stats.html
+artifacts/
 
 # Local data cache
 server/.data/
