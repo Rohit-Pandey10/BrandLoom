@@ -31,6 +31,23 @@ const GROQ_CANDIDATE_MODELS = [
   'llama-3.1-8b-instant'
 ].filter(Boolean);
 
+// Timeout budgets stay safely under Vercel's 30s function maxDuration
+const GROQ_TIMEOUT_MS = 12_000;
+const GEMINI_TIMEOUT_MS = 18_000;
+const TOTAL_DEADLINE_MS = 22_000;
+
+function withTimeout(promise, ms, label) {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      const err = new Error(`TIMEOUT: ${label} exceeded ${ms}ms`);
+      err.code = 'ETIMEDOUT';
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timerId));
+}
+
 /**
  * Generates structured JSON using Groq as primary with automatic fallback to Gemini.
  *
@@ -42,25 +59,37 @@ const GROQ_CANDIDATE_MODELS = [
  */
 export async function generateStructuredJson({ systemInstruction, prompt, schema }) {
   const provider = (process.env.LLM_PROVIDER || 'groq').split('#')[0].replace(/['"]/g, '').trim().toLowerCase();
+  const startedAt = Date.now();
 
   // Primary: Try Groq if selected and configured
   if (provider === 'groq' && groq) {
     for (let i = 0; i < GROQ_CANDIDATE_MODELS.length; i++) {
+      const remainingMs = TOTAL_DEADLINE_MS - (Date.now() - startedAt);
+      if (remainingMs <= 1000) {
+        console.warn('[LLM Client] Deadline budget exhausted before Groq retry.');
+        break;
+      }
+
       const groqModel = GROQ_CANDIDATE_MODELS[i];
       try {
         console.log(`[LLM Client] Dispatching request to Groq (${groqModel})...`);
-        const response = await groq.chat.completions.create({
-          model: groqModel,
-          messages: [
-            {
-              role: 'system',
-              content: `${systemInstruction}\n\nSTRICT JSON ENFORCEMENT:\nYou must return ONLY a raw JSON object matching this schema. Do not include markdown code blocks, backticks, or commentary.\nSchema:\n${JSON.stringify(schema)}`
-            },
-            { role: 'user', content: prompt }
-          ],
-          response_format: { type: 'json_object' },
-          temperature: 0.6
-        });
+        const timeoutMs = Math.min(GROQ_TIMEOUT_MS, remainingMs);
+        const response = await withTimeout(
+          groq.chat.completions.create({
+            model: groqModel,
+            messages: [
+              {
+                role: 'system',
+                content: `${systemInstruction}\n\nSTRICT JSON ENFORCEMENT:\nYou must return ONLY a raw JSON object matching this schema. Do not include markdown code blocks, backticks, or commentary.\nSchema:\n${JSON.stringify(schema)}`
+              },
+              { role: 'user', content: prompt }
+            ],
+            response_format: { type: 'json_object' },
+            temperature: 0.6
+          }),
+          timeoutMs,
+          `Groq ${groqModel}`
+        );
 
         const raw = response.choices[0]?.message?.content || '{}';
         return JSON.parse(raw);
@@ -78,18 +107,26 @@ export async function generateStructuredJson({ systemInstruction, prompt, schema
 
   // Fallback: Gemini (@google/genai)
   if (gemini) {
+    const remainingMs = TOTAL_DEADLINE_MS - (Date.now() - startedAt);
+    if (remainingMs <= 1000) {
+      throw new Error('LLM deadline budget exhausted before Gemini fallback.');
+    }
     console.log('[LLM Client] Dispatching request to Gemini SDK...');
     const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const response = await gemini.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: schema,
-        temperature: 0.6
-      }
-    });
+    const response = await withTimeout(
+      gemini.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+          temperature: 0.6
+        }
+      }),
+      Math.min(GEMINI_TIMEOUT_MS, remainingMs),
+      `Gemini ${model}`
+    );
 
     const text = response.text?.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim() || '{}';
     return JSON.parse(text);

@@ -3,9 +3,18 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'brand-builder-jwt-secret-key-2026';
+function getJwtSecret() {
+  const secret = (process.env.JWT_SECRET || '').trim();
+  return secret || null;
+}
 
 export function requireAuth(req, res, next) {
+  const jwtSecret = getJwtSecret();
+  if (!jwtSecret) {
+    console.error('[authMiddleware] JWT_SECRET is not configured.');
+    return res.status(500).json({ error: 'Authentication service is not configured.' });
+  }
+
   const authHeader = req.headers.authorization || req.headers['x-auth-token'];
 
   if (!authHeader) {
@@ -19,7 +28,7 @@ export function requireAuth(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, jwtSecret);
     req.user = decoded; // { id, email }
     next();
   } catch (err) {

@@ -6,18 +6,37 @@ import resilientStore from '../models/resilientStore.js';
 
 dotenv.config();
 
-const JWT_SECRET = process.env.JWT_SECRET || 'brand-builder-jwt-secret-key-2026';
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '281883142806-j9aqfp522gv4phq85kiq3k1mq2ntii62.apps.googleusercontent.com';
-const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
+function hasJwtSecret() {
+  return Boolean((process.env.JWT_SECRET || '').trim());
+}
+
+function getJwtSecret() {
+  const secret = (process.env.JWT_SECRET || '').trim();
+  if (!secret) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+  return secret;
+}
+
+function getGoogleClientConfig() {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  if (!clientId) return null;
+  return { clientId, client: new OAuth2Client(clientId) };
+}
 
 // Strict Gmail Regex rule
 export const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+
+const MAX_EMAIL_LENGTH = 254;
+const MAX_PASSWORD_LENGTH = 128;
+const MAX_DISPLAY_NAME_LENGTH = 100;
+const MAX_CREDENTIAL_LENGTH = 4096;
 
 function generateToken(user) {
   const userId = user._id || user.id;
   return jwt.sign(
     { id: String(userId), email: user.email },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '14d' }
   );
 }
@@ -38,6 +57,10 @@ function sanitizeUser(user) {
  */
 export async function handleRegister(req, res) {
   try {
+    if (!hasJwtSecret()) {
+      console.error('[authController] JWT_SECRET is not configured.');
+      return res.status(500).json({ error: 'Authentication service is not configured.' });
+    }
     const { email, password, displayName } = req.body || {};
 
     if (!email || typeof email !== 'string') {
@@ -46,6 +69,10 @@ export async function handleRegister(req, res) {
 
     const cleanEmail = email.trim().toLowerCase();
 
+    if (cleanEmail.length > MAX_EMAIL_LENGTH) {
+      return res.status(400).json({ error: 'Email address is too long.' });
+    }
+
     // Strict Domain Validation
     if (!GMAIL_REGEX.test(cleanEmail)) {
       return res.status(400).json({ error: 'Only @gmail.com addresses are permitted.' });
@@ -53,6 +80,14 @@ export async function handleRegister(req, res) {
 
     if (!password || typeof password !== 'string' || password.length < 6) {
       return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+
+    if (password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Password must be at most ${MAX_PASSWORD_LENGTH} characters long.` });
+    }
+
+    if (displayName !== undefined && displayName !== null && (typeof displayName !== 'string' || displayName.trim().length > MAX_DISPLAY_NAME_LENGTH)) {
+      return res.status(400).json({ error: `Display name must be at most ${MAX_DISPLAY_NAME_LENGTH} characters.` });
     }
 
     // Check if user already exists
@@ -87,13 +122,21 @@ export async function handleRegister(req, res) {
  */
 export async function handleLogin(req, res) {
   try {
+    if (!hasJwtSecret()) {
+      console.error('[authController] JWT_SECRET is not configured.');
+      return res.status(500).json({ error: 'Authentication service is not configured.' });
+    }
     const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Email and password are required.' });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
+    if (email.length > MAX_EMAIL_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: 'Invalid email or password length.' });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
 
     if (!GMAIL_REGEX.test(cleanEmail)) {
       return res.status(400).json({ error: 'Only @gmail.com addresses are permitted.' });
@@ -131,39 +174,44 @@ export async function handleLogin(req, res) {
  */
 export async function handleGoogleAuth(req, res) {
   try {
+    if (!hasJwtSecret()) {
+      console.error('[authController] JWT_SECRET is not configured.');
+      return res.status(500).json({ error: 'Authentication service is not configured.' });
+    }
     const { credential } = req.body || {};
 
-    if (!credential) {
+    if (!credential || typeof credential !== 'string') {
       return res.status(400).json({ error: 'Google credential token is required.' });
     }
 
-    let payload = null;
+    if (credential.length > MAX_CREDENTIAL_LENGTH) {
+      return res.status(400).json({ error: 'Google credential token is invalid.' });
+    }
 
-    if (googleClient && GOOGLE_CLIENT_ID) {
-      try {
-        const ticket = await googleClient.verifyIdToken({
-          idToken: credential,
-          audience: GOOGLE_CLIENT_ID
-        });
-        payload = ticket.getPayload();
-      } catch (verifyErr) {
-        console.warn('[authController] Google token verification error:', verifyErr.message);
-        return res.status(401).json({ error: 'Google token verification failed.', details: verifyErr.message });
-      }
-    } else {
-      // In development when GOOGLE_CLIENT_ID is not configured yet, decode payload safely
-      try {
-        const decoded = jwt.decode(credential);
-        if (decoded && decoded.email) {
-          payload = decoded;
-        }
-      } catch (e) {
-        return res.status(400).json({ error: 'Invalid Google token format.' });
-      }
+    const googleConfig = getGoogleClientConfig();
+    if (!googleConfig) {
+      console.error('[authController] GOOGLE_CLIENT_ID is not configured.');
+      return res.status(503).json({ error: 'Google sign-in is not configured on this server.' });
+    }
+
+    let payload = null;
+    try {
+      const ticket = await googleConfig.client.verifyIdToken({
+        idToken: credential,
+        audience: googleConfig.clientId
+      });
+      payload = ticket.getPayload();
+    } catch (verifyErr) {
+      console.warn('[authController] Google token verification error:', verifyErr.message);
+      return res.status(401).json({ error: 'Google token verification failed.' });
     }
 
     if (!payload || !payload.email) {
       return res.status(400).json({ error: 'Could not retrieve email from Google token.' });
+    }
+
+    if (payload.email_verified === false) {
+      return res.status(401).json({ error: 'Google account email is not verified.' });
     }
 
     const cleanEmail = payload.email.trim().toLowerCase();

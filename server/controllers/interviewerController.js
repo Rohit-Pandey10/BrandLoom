@@ -19,6 +19,13 @@ export { brandKitSchema } from '../services/compilerService.js';
 // Re-export domain helpers so existing imports from old controller still work
 export { classifyDomain as extractDomain, isFamilyIntent } from '../data/domainConfig.js';
 
+const MAX_PITCH_LENGTH = 2000;
+const MAX_HISTORY_TURNS = 50;
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_TOTAL_TRANSCRIPT_LENGTH = 16000;
+const MAX_QA_PAIRS = 25;
+const MAX_COMPILE_TOTAL_LENGTH = 20000;
+
 /**
  * POST /api/interview/expand-pitch
  * Evaluates raw/vague/broken user input and returns 2 distinct, high-conviction concepts.
@@ -31,7 +38,12 @@ export async function handleExpandPitch(req, res) {
       return res.status(400).json({ error: 'Invalid request', details: 'rawPitch must be a non-empty string' });
     }
 
-    const result = await expandRawPitch(rawPitch.trim());
+    const trimmedPitch = rawPitch.trim();
+    if (trimmedPitch.length > MAX_PITCH_LENGTH) {
+      return res.status(400).json({ error: 'Invalid request', details: `rawPitch must be at most ${MAX_PITCH_LENGTH} characters` });
+    }
+
+    const result = await expandRawPitch(trimmedPitch);
     if (result && result.isValidPremise === false) {
       return res.status(200).json({
         isValidPremise: false,
@@ -55,12 +67,77 @@ export async function handleExpandPitch(req, res) {
  * @param {*} history
  * @returns {string|null} Error message or null if valid.
  */
-function validateHistory(history) {
+function validateHistory(history, maxTotalChars = MAX_TOTAL_TRANSCRIPT_LENGTH) {
   if (!Array.isArray(history)) return 'history must be an array';
-  if (history.length > 50) return 'history exceeds maximum length of 50 turns';
+  if (history.length > MAX_HISTORY_TURNS) return `history exceeds maximum length of ${MAX_HISTORY_TURNS} turns`;
+  let totalChars = 0;
   for (const msg of history) {
     if (!msg || typeof msg.role !== 'string' || typeof msg.content !== 'string') {
       return 'each history entry must have a string role and content field';
+    }
+    if (msg.content.length > MAX_MESSAGE_LENGTH) {
+      return `each history message must be at most ${MAX_MESSAGE_LENGTH} characters`;
+    }
+    totalChars += msg.content.length;
+    if (totalChars > maxTotalChars) {
+      return `total transcript exceeds maximum length of ${maxTotalChars} characters`;
+    }
+  }
+  return null;
+}
+
+function validateCompilePayload(payload) {
+  if (!payload || (typeof payload !== 'object' && !Array.isArray(payload))) {
+    return 'compile payload must be an object or array';
+  }
+  if (Array.isArray(payload)) {
+    return validateHistory(payload, MAX_COMPILE_TOTAL_LENGTH);
+  }
+  if (payload.initialPitch !== undefined && (typeof payload.initialPitch !== 'string' || payload.initialPitch.length > MAX_PITCH_LENGTH)) {
+    return `initialPitch must be a string of at most ${MAX_PITCH_LENGTH} characters`;
+  }
+  let totalChars = (payload.initialPitch || '').length;
+  if (Array.isArray(payload.history)) {
+    const err = validateHistory(payload.history, MAX_COMPILE_TOTAL_LENGTH);
+    if (err) return err;
+    for (const msg of payload.history) {
+      totalChars += msg.content.length;
+      if (totalChars > MAX_COMPILE_TOTAL_LENGTH) {
+        return `compile payload exceeds maximum length of ${MAX_COMPILE_TOTAL_LENGTH} characters`;
+      }
+    }
+  }
+  if (Array.isArray(payload.qaPairs)) {
+    if (payload.qaPairs.length > MAX_QA_PAIRS) {
+      return `qaPairs exceeds maximum length of ${MAX_QA_PAIRS}`;
+    }
+    for (const pair of payload.qaPairs) {
+      if (!pair || typeof pair !== 'object') return 'each qaPair must be an object';
+      const q = pair.question === undefined ? '' : String(pair.question);
+      const a = pair.answer === undefined ? '' : String(pair.answer);
+      if (q.length > MAX_MESSAGE_LENGTH || a.length > MAX_MESSAGE_LENGTH) {
+        return `qaPair question and answer must be at most ${MAX_MESSAGE_LENGTH} characters`;
+      }
+      totalChars += q.length + a.length;
+      if (totalChars > MAX_COMPILE_TOTAL_LENGTH) {
+        return `compile payload exceeds maximum length of ${MAX_COMPILE_TOTAL_LENGTH} characters`;
+      }
+    }
+  }
+  if (payload.answers && typeof payload.answers === 'object') {
+    const entries = Array.isArray(payload.answers) ? payload.answers : Object.entries(payload.answers);
+    if (entries.length > MAX_QA_PAIRS) {
+      return `answers exceeds maximum length of ${MAX_QA_PAIRS}`;
+    }
+    for (const entry of entries) {
+      const text = JSON.stringify(entry);
+      if (text.length > MAX_MESSAGE_LENGTH * 2) {
+        return 'answer entry exceeds maximum allowed length';
+      }
+      totalChars += text.length;
+      if (totalChars > MAX_COMPILE_TOTAL_LENGTH) {
+        return `compile payload exceeds maximum length of ${MAX_COMPILE_TOTAL_LENGTH} characters`;
+      }
     }
   }
   return null;
@@ -78,7 +155,12 @@ export async function handleStartInterview(req, res) {
       return res.status(400).json({ error: 'Invalid request', details: 'initialPitch must be a non-empty string' });
     }
 
-    const questions = await generateInterviewBatch(initialPitch.trim());
+    const trimmedPitch = initialPitch.trim();
+    if (trimmedPitch.length > MAX_PITCH_LENGTH) {
+      return res.status(400).json({ error: 'Invalid request', details: `initialPitch must be at most ${MAX_PITCH_LENGTH} characters` });
+    }
+
+    const questions = await generateInterviewBatch(trimmedPitch);
     return res.status(200).json({ questions });
   } catch (error) {
     console.error("CRITICAL AI ENGINE ERROR:", error?.message || error);
@@ -116,6 +198,11 @@ export async function handleNextQuestion(req, res) {
 export async function handleCompileBrandKit(req, res) {
   try {
     const payload = req.body;
+
+    const validationError = validateCompilePayload(payload);
+    if (validationError) {
+      return res.status(400).json({ error: 'Invalid request', details: validationError });
+    }
 
     // Support both new { qaPairs, initialPitch } / { answers } and legacy { history }
     const result = await compileBrandKit(payload);

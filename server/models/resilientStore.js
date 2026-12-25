@@ -94,15 +94,17 @@ export const resilientStore = {
   // ----------------------------------------------------
   // BRAND SESSION OPERATIONS
   // ----------------------------------------------------
-  async getBrandSessionsByUser(userId) {
+  async getBrandSessionsByUser(userId, limit = 100) {
     const cleanUserId = String(userId);
+    const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 100);
     if (isDbConnected()) {
-      return await BrandSession.find({ userId }).sort({ createdAt: -1 });
+      return await BrandSession.find({ userId }).sort({ createdAt: -1 }).limit(safeLimit);
     }
     const sessions = readJson(SESSIONS_FILE, []);
     return sessions
       .filter(s => String(s.userId) === cleanUserId)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .slice(0, safeLimit);
   },
 
   async createBrandSession(sessionData) {

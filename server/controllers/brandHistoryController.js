@@ -1,5 +1,16 @@
 import resilientStore from '../models/resilientStore.js';
 
+const MAX_GUEST_SYNC_ITEMS = 25;
+const MAX_BRAND_NAME_LENGTH = 120;
+const MAX_TAGLINE_LENGTH = 300;
+const MAX_PITCH_LENGTH = 2000;
+const MAX_DOMAIN_LENGTH = 64;
+
+function clampString(value, maxLen, fallback = '') {
+  if (typeof value !== 'string') return fallback;
+  return value.trim().slice(0, maxLen) || fallback;
+}
+
 /**
  * GET /api/brands
  * Fetch all saved brand sessions for the authenticated user
@@ -27,33 +38,33 @@ export async function handleSaveBrandSession(req, res) {
     const userId = req.user.id;
     const { brandName, tagline, initialPitch, domain, brandKit } = req.body || {};
 
-    if (!brandKit) {
-      return res.status(400).json({ error: 'brandKit payload is required to save a session.' });
+    if (!brandKit || typeof brandKit !== 'object' || Array.isArray(brandKit)) {
+      return res.status(400).json({ error: 'A valid brandKit object is required to save a session.' });
     }
 
-    const resolvedBrandName = (
-      brandName ||
-      brandKit?.brandStrategy?.brandName ||
+    const resolvedBrandName = clampString(
+      brandName || brandKit?.brandStrategy?.brandName,
+      MAX_BRAND_NAME_LENGTH,
       'Untitled Brand'
-    ).trim();
+    );
 
-    const resolvedTagline = (
-      tagline ||
-      brandKit?.brandStrategy?.tagline ||
+    const resolvedTagline = clampString(
+      tagline || brandKit?.brandStrategy?.tagline,
+      MAX_TAGLINE_LENGTH,
       ''
-    ).trim();
+    );
 
-    const resolvedDomain = (
-      domain ||
-      brandKit?.brandStrategy?.archetype ||
+    const resolvedDomain = clampString(
+      domain || brandKit?.brandStrategy?.archetype,
+      MAX_DOMAIN_LENGTH,
       'general'
-    ).trim();
+    );
 
     const session = await resilientStore.createBrandSession({
       userId,
       brandName: resolvedBrandName,
       tagline: resolvedTagline,
-      initialPitch: initialPitch || '',
+      initialPitch: clampString(initialPitch, MAX_PITCH_LENGTH, ''),
       domain: resolvedDomain,
       brandKit
     });
@@ -81,25 +92,32 @@ export async function handleSyncGuestBrands(req, res) {
       return res.status(200).json({ syncedCount: 0, message: 'No guest sessions to migrate.' });
     }
 
+    if (brandSessions.length > MAX_GUEST_SYNC_ITEMS) {
+      return res.status(400).json({
+        error: `Cannot sync more than ${MAX_GUEST_SYNC_ITEMS} guest brand sessions at once.`
+      });
+    }
+
     const migrated = [];
     for (const item of brandSessions) {
+      if (!item || typeof item !== 'object') continue;
       const kit = item.brandKit || item;
-      if (!kit) continue;
+      if (!kit || typeof kit !== 'object' || Array.isArray(kit)) continue;
 
-      const brandName = (
-        item.brandName ||
-        kit?.brandStrategy?.brandName ||
+      const brandName = clampString(
+        item.brandName || kit?.brandStrategy?.brandName,
+        MAX_BRAND_NAME_LENGTH,
         'Guest Brand'
-      ).trim();
+      );
 
-      const tagline = (
-        item.tagline ||
-        kit?.brandStrategy?.tagline ||
+      const tagline = clampString(
+        item.tagline || kit?.brandStrategy?.tagline,
+        MAX_TAGLINE_LENGTH,
         ''
-      ).trim();
+      );
 
-      const initialPitch = item.initialPitch || '';
-      const domain = item.domain || 'general';
+      const initialPitch = clampString(item.initialPitch, MAX_PITCH_LENGTH, '');
+      const domain = clampString(item.domain, MAX_DOMAIN_LENGTH, 'general');
 
       const saved = await resilientStore.createBrandSession({
         userId,
